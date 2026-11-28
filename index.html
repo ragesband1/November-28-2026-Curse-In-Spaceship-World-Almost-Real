@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Curse In Spaceship Down To Earth</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@400;500;600;700;800&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060913;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .font-display {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .glass-panel {
+      background: rgba(9, 14, 28, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .anime-glow-cyan {
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.35), 0 0 8px rgba(59, 130, 246, 0.3);
+    }
+
+    .anime-glow-crimson {
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.35), 0 0 8px rgba(234, 88, 12, 0.3);
+    }
+
+    /* Custom scrollbar for code modal */
+    .code-scroll::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    .code-scroll::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    .code-scroll::-webkit-scrollbar-thumb {
+      background: #26324d;
+      border-radius: 9999px;
+      border: 2px solid #090d16;
+    }
+    .code-scroll::-webkit-scrollbar-thumb:hover {
+      background: #3b4e78;
+    }
+
+    @keyframes pulseSlow {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.03); opacity: 1; }
+    }
+
+    .animate-pulse-slow {
+      animation: pulseSlow 3.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-viewport 3D Anime WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top HUD Bar -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+      <!-- Left: Title & Lodi Evolution Status -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto max-w-full sm:max-w-md">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+          <h1 class="font-display text-sm sm:text-base font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-amber-300 uppercase">
+            The Curse In Spaceship Down To Earth
+          </h1>
+        </div>
+        <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
+          <span>Hero: <strong id="hud-form-name" class="text-cyan-300 font-semibold">Lodi (Heroic Dog)</strong></span>
+          <span class="text-slate-600">•</span>
+          <span>Score: <strong id="hud-score" class="text-amber-300 font-mono">0</strong></span>
+          <span class="text-slate-600">•</span>
+          <span>Combo: <strong id="hud-combo" class="text-emerald-300 font-mono">x1</strong></span>
+        </div>
+      </div>
+
+      <!-- Center: Primary Gameplay Meters -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 pointer-events-auto flex flex-wrap items-center gap-4 sm:gap-6">
+        <!-- Gems Collected -->
+        <div>
+          <div class="flex items-center justify-between gap-3 text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+            <span>Element Gems</span>
+            <span id="hud-gems-count" class="text-cyan-300 font-mono text-xs font-bold">0 / 10</span>
+          </div>
+          <div class="mt-1.5 flex items-center gap-1" id="hud-gem-dots"></div>
+        </div>
+
+        <!-- Earth Restoration % -->
+        <div class="min-w-[115px] sm:min-w-[135px]">
+          <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+            <span>Earth Restored</span>
+            <span id="hud-earth-pct" class="text-emerald-300 font-mono text-xs font-bold">25%</span>
+          </div>
+          <div class="mt-1.5 h-2.5 w-full rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/70">
+            <div id="hud-earth-bar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-300 transition-all duration-300 rounded-full" style="width: 25%;"></div>
+          </div>
+        </div>
+
+        <!-- Shokoy Threat % -->
+        <div class="min-w-[115px] sm:min-w-[135px]">
+          <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+            <span>Werpanot Threat</span>
+            <span id="hud-threat-pct" class="text-rose-400 font-mono text-xs font-bold">25%</span>
+          </div>
+          <div class="mt-1.5 h-2.5 w-full rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/70">
+            <div id="hud-threat-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 transition-all duration-300 rounded-full" style="width: 25%;"></div>
+          </div>
+        </div>
+
+        <!-- Lodi HP / Surge -->
+        <div class="min-w-[110px]">
+          <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+            <span>Lodi Vitality</span>
+            <span id="hud-hp-pct" class="text-sky-300 font-mono text-xs font-bold">100%</span>
+          </div>
+          <div class="mt-1.5 h-2.5 w-full rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/70">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-200 rounded-full" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Action & Utility Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <button id="btn-cam" title="Toggle Camera Angle (C)" class="glass-pill hover:bg-slate-800/90 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+          <span>🎥</span>
+          <span id="btn-cam-label">Orbit Cam</span>
+        </button>
+        <button id="btn-audio" title="Toggle Web Audio Soundtrack & SFX (M)" class="glass-pill hover:bg-slate-800/90 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
+          <span>🔊</span>
+          <span id="btn-audio-label">Audio ON</span>
+        </button>
+        <button id="btn-voice" title="Toggle AI Character Voice Lines (V)" class="glass-pill hover:bg-slate-800/90 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
+          <span>🗣️</span>
+          <span id="btn-voice-label">Voice ON</span>
+        </button>
+        <button id="btn-code" title="Inspect Complete Source Code" class="glass-pill hover:bg-indigo-950/90 border-indigo-400/40 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-semibold text-indigo-200 flex items-center gap-1.5">
+          <span>&lt;/&gt;</span>
+          <span>Source Code</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Lore & Active Gem Tracker -->
+  <aside class="hidden lg:flex fixed left-4 top-24 bottom-24 w-72 z-20 flex-col gap-3 pointer-events-none">
+    <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto flex flex-col max-h-full overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300">10 Periodic Element Gems</h2>
+        <span class="text-[11px] text-slate-400">Zombalungot Tome</span>
+      </div>
+      <div id="gem-list-panel" class="mt-2.5 space-y-1.5 overflow-y-auto pr-1 code-scroll text-xs"></div>
+    </div>
+  </aside>
+
+  <!-- Bottom Voice / Dialogue Banner & Compact Keybind Hint -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
+    <div class="max-w-4xl mx-auto flex flex-col items-center gap-2">
+      <!-- Active Voice / Subtitle Box -->
+      <div id="dialogue-banner" class="glass-panel rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 w-full pointer-events-auto flex items-center justify-between gap-3 border border-cyan-400/25">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <div id="speaker-badge" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wider bg-indigo-500/25 text-indigo-200 border border-indigo-400/40">
+            Zombalungot
+          </div>
+          <p id="dialogue-text" class="text-xs sm:text-sm text-slate-100 leading-snug">
+            "Lodi! Petmalu's Moon serum awakened Werpanot! Consume all 10 Periodic Element Gems to become the Immortal Shokoy Dog and restore Earth!"
+          </p>
+        </div>
+        <button id="btn-replay-voice" class="shrink-0 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-cyan-300 font-semibold transition">
+          Speak
+        </button>
+      </div>
+
+      <!-- Compact Controls Strip -->
+      <div class="glass-pill rounded-full px-4 py-1.5 text-[11px] text-slate-300 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pointer-events-auto">
+        <span><strong class="text-white">WASD / Arrows</strong> Move</span>
+        <span><strong class="text-white">Shift</strong> Dash</span>
+        <span><strong class="text-white">Space / Click</strong> Shokoy Bite Surge</span>
+        <span><strong class="text-white">Drag</strong> Orbit Camera</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile / Tablet Touch Controls (Shown on touch/small screens during gameplay) -->
+  <div id="touch-controls" class="fixed bottom-24 left-4 right-4 z-20 flex items-end justify-between pointer-events-none md:hidden">
+    <div class="grid grid-cols-3 gap-1.5 pointer-events-auto">
+      <div></div>
+      <button data-key="KeyW" class="touch-pad w-12 h-12 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-cyan-500/30">▲</button>
+      <div></div>
+      <button data-key="KeyA" class="touch-pad w-12 h-12 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-cyan-500/30">◀</button>
+      <button data-key="KeyS" class="touch-pad w-12 h-12 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-cyan-500/30">▼</button>
+      <button data-key="KeyD" class="touch-pad w-12 h-12 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-cyan-500/30">▶</button>
+    </div>
+    <div class="flex flex-col gap-2 pointer-events-auto">
+      <button id="touch-dash" class="px-4 py-3 rounded-2xl glass-panel text-xs font-bold uppercase tracking-wider text-amber-300 active:bg-amber-500/30">
+        Dash
+      </button>
+      <button id="touch-bite" class="px-4 py-3.5 rounded-2xl glass-panel text-xs font-extrabold uppercase tracking-wider text-cyan-300 border-cyan-400/50 active:bg-cyan-500/30">
+        Bite Surge
+      </button>
+    </div>
+  </div>
+
+  <!-- Start / Victory / Defeat Overlay Modal -->
+  <div id="overlay-modal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass-panel max-w-2xl w-full rounded-3xl p-6 sm:p-8 border border-cyan-400/30 anime-glow-cyan max-h-[90vh] overflow-y-auto code-scroll">
+      <div class="flex items-center justify-between gap-2">
+        <span id="modal-tag" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
+          3D Anime Action • Moon Serum Saga
+        </span>
+        <button id="modal-close-preview" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition">
+          Watch World
+        </button>
+      </div>
+
+      <h2 id="modal-title" class="mt-4 font-display text-2xl sm:text-4xl font-black tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-amber-300">
+        The Curse In Spaceship Down To Earth
+      </h2>
+
+      <p id="modal-body" class="mt-3 text-sm sm:text-base text-slate-200 leading-relaxed">
+        Astronaut <strong class="text-rose-300">Petmalu</strong> injected an unstable periodic element serum on the Moon, mutating a piranha humanoid into the immortal zombie Shokoy <strong class="text-rose-400">Werpanot</strong> before being devoured. Now spaceships descend toward Earth, spawning mutated Animal Shokoys. Summoned by <strong class="text-indigo-300">Wizard Zombalungot</strong>, <strong class="text-cyan-300">Lodi the Dog Savior</strong> must consume all <strong class="text-amber-300">10 Element Gems</strong>, evolve into the <strong class="text-emerald-300">Immortal Shokoy Dog</strong>, and restore Earth!
+      </p>
+
+      <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-3">
+          <div class="font-bold text-cyan-300 uppercase tracking-wider">1. Consume 10 Gems</div>
+          <p class="mt-1 text-slate-300">Plutonium to Californium. Each gem evolves Lodi and weakens Werpanot's immortality.</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-3">
+          <div class="font-bold text-rose-300 uppercase tracking-wider">2. Intercept Shokoys</div>
+          <p class="mt-1 text-slate-300">Bite Surge (<span class="text-white font-semibold">Space / Click</span>) & Dash (<span class="text-white font-semibold">Shift</span>) to stop Animal Shokoys from stealing gems or raising threat.</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-3">
+          <div class="font-bold text-emerald-300 uppercase tracking-wider">3. Restore Earth</div>
+          <p class="mt-1 text-slate-300">Reach <strong class="text-emerald-300">10/10 Gems</strong> before Werpanot Threat hits <strong class="text-rose-400">100%</strong> or Lodi's vitality falls.</p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <button id="btn-start-game" class="flex-1 min-w-[180px] py-3.5 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 font-extrabold text-sm sm:text-base tracking-wide shadow-lg shadow-cyan-500/25 active:scale-[0.99] transition">
+          Launch 3D Mission
+        </button>
+        <button id="btn-open-code-modal" class="py-3.5 px-5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-indigo-200 border border-indigo-400/30 font-semibold text-sm transition">
+          Inspect Full Code
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Source Code Inspection Modal -->
+  <div id="code-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-5xl h-[88vh] rounded-3xl flex flex-col overflow-hidden border border-indigo-400/35">
+      <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-800 bg-slate-900/90">
+        <div>
+          <h3 class="font-display text-sm sm:text-base font-bold text-indigo-200">
+            Complete Single-File Source Code (HTML + CSS + Three.js + Web Audio + Web Speech)
+          </h3>
+          <p class="text-xs text-slate-400">index.html • Self-contained runnable application</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-copy-code" class="px-3.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 text-xs font-bold transition">
+            Copy All Code
+          </button>
+          <button id="btn-close-code" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
+            Close
+          </button>
+        </div>
+      </div>
+      <div id="copy-toast" class="hidden px-4 py-1.5 bg-emerald-500/20 border-b border-emerald-400/30 text-emerald-200 text-xs font-semibold text-center">
+        Source code copied to clipboard!
+      </div>
+      <pre id="source-code-display" class="flex-1 p-4 sm:p-5 overflow-auto code-scroll text-xs font-mono text-sky-100 bg-[#070b14] leading-relaxed select-text"></pre>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * THE CURSE IN SPACESHIP DOWN TO EARTH
+     * Single-File 3D Anime-Shaded Game Engine (Three.js + Web Audio + Web Speech)
+     * ============================================================================
+     */
+
+    // --------------------------------------------------------------------------
+    // 1. STORY DATA: 10 PERIODIC ELEMENT GEMS & CHARACTERS
+    // --------------------------------------------------------------------------
+    const ELEMENT_GEMS = [
+      { id: 1, symbol: 'Pu', name: 'Plutonium', title: 'Doom Gem', color: '#f97316', emissive: '#ea580c', line: 'Plutonium Doom Gem! Explosive atomic shockwave shakes Werpanot!' },
+      { id: 2, symbol: 'Rn', name: 'Radon', title: 'Phantom Gem', color: '#a855f7', emissive: '#7e22ce', line: 'Radon Phantom Gem! Toxic mist drains Werpanot’s immortal aura!' },
+      { id: 3, symbol: 'Po', name: 'Polonium', title: 'Assassin Gem', color: '#ec4899', emissive: '#be185d', line: 'Polonium Assassin Gem! Lodi’s Shokoy fangs strike with lethal curse!' },
+      { id: 4, symbol: 'Cs', name: 'Cesium', title: 'Liquid Fire Gem', color: '#ef4444', emissive: '#dc2626', line: 'Cesium Liquid Fire Gem! Blazing heat clashes against Shokoy flames!' },
+      { id: 5, symbol: 'Uup', name: 'Ununpentium', title: 'Reality Shatter Gem', color: '#38bdf8', emissive: '#0284c7', line: 'Reality Shatter Gem! High-speed strikes fracture Werpanot’s guard!' },
+      { id: 6, symbol: 'Os', name: 'Osmium', title: 'Crushing Gem', color: '#64748b', emissive: '#475569', line: 'Osmium Crushing Gem! Heavy gravity crushes mutated Shokoy momentum!' },
+      { id: 7, symbol: 'Fr', name: 'Francium', title: 'Chain Reaction Gem', color: '#facc15', emissive: '#ca8a04', line: 'Francium Chain Reaction Gem! Elemental resonance destabilizes the curse!' },
+      { id: 8, symbol: 'Th', name: 'Thorium', title: 'Sunlight Gem', color: '#fbbf24', emissive: '#d97706', line: 'Thorium Sunlight Gem! Radiant solar flare sears zombie Shokoy throats!' },
+      { id: 9, symbol: 'Np', name: 'Neptunium', title: 'Ocean Slayer Gem', color: '#06b6d4', emissive: '#0891b2', line: 'Neptunium Ocean Slayer Gem! Tidal Shokoy mastery overwhelms the deep!' },
+      { id: 10, symbol: 'Cf', name: 'Californium', title: 'Atomic Curse Gem', color: '#34d399', emissive: '#059669', line: 'Californium Atomic Curse Gem! Lodi ascends as the Immortal Shokoy Dog!' }
+    ];
+
+    // --------------------------------------------------------------------------
+    // 2. PROCEDURAL WEB AUDIO ENGINE (SOUNDTRACK + SFX)
+    // --------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.bgmTimer = null;
+        this.step = 0;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this.enabled && !this.bgmTimer) {
+          this.startBgm();
+        }
+      }
+
+      setEnabled(val) {
+        this.enabled = val;
+        if (this.enabled) {
+          this.unlock();
+          this.startBgm();
+        } else {
+          this.stopBgm();
+        }
+      }
+
+      startBgm() {
+        if (this.bgmTimer || !this.enabled) return;
+        // Atmospheric anime-sci-fi pulse in D minor / Phrygian tension
+        const bassNotes = [73.42, 73.42, 87.31, 65.41, 77.78, 73.42, 98.0, 82.41];
+        const arpNotes = [293.66, 349.23, 440.0, 523.25, 440.0, 349.23, 329.63, 293.66];
+
+        this.bgmTimer = setInterval(() => {
+          if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const idx = this.step % bassNotes.length;
+
+          // Deep synth bass pulse
+          const bassOsc = this.ctx.createOscillator();
+          const bassGain = this.ctx.createGain();
+          bassOsc.type = 'sawtooth';
+          bassOsc.frequency.setValueAtTime(bassNotes[idx], now);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(260 + (state.gemsCollected * 25), now);
+
+          bassGain.gain.setValueAtTime(0.001, now);
+          bassGain.gain.linearRampToValueAtTime(0.045, now + 0.03);
+          bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+          bassOsc.connect(filter);
+          filter.connect(bassGain);
+          bassGain.connect(this.ctx.destination);
+          bassOsc.start(now);
+          bassOsc.stop(now + 0.36);
+
+          // High anime crystal arpeggio every 2nd step
+          if (this.step % 2 === 0) {
+            const arpOsc = this.ctx.createOscillator();
+            const arpGain = this.ctx.createGain();
+            arpOsc.type = 'triangle';
+            arpOsc.frequency.setValueAtTime(arpNotes[(this.step / 2) % arpNotes.length], now);
+
+            arpGain.gain.setValueAtTime(0.001, now);
+            arpGain.gain.linearRampToValueAtTime(0.022, now + 0.02);
+            arpGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.25);
+
+            arpOsc.connect(arpGain);
+            arpGain.connect(this.ctx.destination);
+            arpOsc.start(now);
+            arpOsc.stop(now + 0.27);
+          }
+
+          this.step++;
+        }, 280);
+      }
+
+      stopBgm() {
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      }
+
+      playGemPickup(gemIndex) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const baseFreq = 330 + gemIndex * 42;
+        [1, 1.25, 1.5, 2].forEach((mult, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+          const t = now + i * 0.055;
+          osc.frequency.setValueAtTime(baseFreq * mult, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.08, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+      }
+
+      playBiteSurge() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.22);
+
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playDash() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      playHitImpact() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(135, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+
+      playVictory() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [293.66, 369.99, 440.0, 587.33, 739.99];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + idx * 0.11;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.09, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.48);
+        });
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 3. WEB SPEECH VOICE CUES (ZOMBALUNGOT, LODI, WERPANOT)
+    // --------------------------------------------------------------------------
+    class VoiceNarrator {
+      constructor() {
+        this.enabled = true;
+        this.lastLine = '';
+      }
+
+      speak(speaker, text) {
+        this.lastLine = text;
+        const badge = document.getElementById('speaker-badge');
+        const subtitle = document.getElementById('dialogue-text');
+        if (badge && subtitle) {
+          badge.textContent = speaker;
+          subtitle.textContent = `"${text}"`;
+
+          badge.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wider border ';
+          if (speaker === 'Werpanot') {
+            badge.className += 'bg-rose-500/25 text-rose-200 border-rose-400/40';
+          } else if (speaker === 'Lodi') {
+            badge.className += 'bg-cyan-500/25 text-cyan-200 border-cyan-400/40';
+          } else {
+            badge.className += 'bg-indigo-500/25 text-indigo-200 border-indigo-400/40';
+          }
+        }
+
+        if (!this.enabled || !('speechSynthesis' in window)) return;
+
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          if (speaker === 'Werpanot') {
+            utter.pitch = 0.55;
+            utter.rate = 0.92;
+          } else if (speaker === 'Lodi') {
+            utter.pitch = 1.25;
+            utter.rate = 1.08;
+          } else {
+            utter.pitch = 0.85;
+            utter.rate = 0.98;
+          }
+          utter.volume = 0.85;
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          // Ignore speech synthesis errors on restricted devices
+        }
+      }
+
+      replay() {
+        if (!this.lastLine) return;
+        const speaker = document.getElementById('speaker-badge')?.textContent || 'Zombalungot';
+        const prev = this.enabled;
+        this.enabled = true;
+        this.speak(speaker, this.lastLine);
+        this.enabled = prev;
+      }
+    }
+
+    const sound = new SoundEngine();
+    const voice = new VoiceNarrator();
+
+    // --------------------------------------------------------------------------
+    // 4. GAME STATE
+    // --------------------------------------------------------------------------
+    const state = {
+      mode: 'title', // 'title' | 'playing' | 'victory' | 'defeat'
+      gemsCollected: 0,
+      collectedIds: new Set(),
+      earthRestoration: 25, // 25% starting survivors in tunnels
+      threatLevel: 25,      // 0..100%
+      lodiHp: 100,          // 0..100%
+      score: 0,
+      combo: 1,
+      comboTimer: 0,
+      dashCooldown: 0,
+      dashTimer: 0,
+      biteCooldown: 0,
+      biteTimer: 0,
+      cameraMode: 0, // 0 = Dynamic Orbit, 1 = High Tactical
+      camYaw: 0.45,
+      camPitch: 0.52,
+      isDraggingCam: false,
+      lastPointerX: 0,
+      lastPointerY: 0,
+      spawnTimer: 0,
+      time: 0
+    };
+
+    // --------------------------------------------------------------------------
+    // 5. THREE.JS ANIME-STYLED 3D SCENE & SCULPTED CHARACTERS
+    // --------------------------------------------------------------------------
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#070c1a');
+    scene.fog = new THREE.FogExp2('#091124', 0.0115);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 260);
+    camera.position.set(16, 14, 18);
+
+    // Anime-style directional key light + cool rim light + warm bounce
+    const hemiLight = new THREE.HemisphereLight('#7dd3fc', '#1e1b4b', 0.95);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff7ed', 1.85);
+    sunLight.position.set(22, 34, 18);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 110;
+    const d = 42;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.9);
+    rimLight.position.set(-24, 14, -20);
+    scene.add(rimLight);
+
+    // Helper for anime-shaded materials (MeshToonMaterial with procedural gradient ramp)
+    function createToonRamp() {
+      const data = new Uint8Array([
+        65, 65, 85, 255,
+        145, 145, 175, 255,
+        215, 215, 230, 255,
+        255, 255, 255, 255
+      ]);
+      const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const toonRamp = createToonRamp();
+
+    function animeMat(color, emissive = '#000000', emissiveIntensity = 0.15) {
+      return new THREE.MeshToonMaterial({
+        color,
+        emissive,
+        emissiveIntensity,
+        gradientMap: toonRamp
+      });
+    }
+
+    // Compatible capsule geometry helper for Three.js r128
+    function createCapsuleGeometry(radius, length, capSubdivisions = 8, radialSubdivisions = 12) {
+      const group = new THREE.Group();
+      const cylGeo = new THREE.CylinderGeometry(radius, radius, Math.max(0.01, length), radialSubdivisions, 1, false);
+      const cylMesh = new THREE.Mesh(cylGeo);
+      group.add(cylMesh);
+
+      const sphereGeo = new THREE.SphereGeometry(radius, radialSubdivisions, capSubdivisions);
+      const topCap = new THREE.Mesh(sphereGeo);
+      topCap.position.y = length * 0.5;
+      group.add(topCap);
+
+      const botCap = new THREE.Mesh(sphereGeo);
+      botCap.position.y = -length * 0.5;
+      group.add(botCap);
+
+      // Merge into a single BufferGeometry so shadows and single-mesh transforms work cleanly
+      const merged = new THREE.BufferGeometry();
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      let vertexOffset = 0;
+
+      group.updateMatrixWorld(true);
+      group.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        const geo = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+        const posAttr = geo.attributes.position;
+        const normAttr = geo.attributes.normal;
+        const uvAttr = geo.attributes.uv;
+
+        for (let i = 0; i < posAttr.count; i++) {
+          const v = new THREE.Vector3().fromBufferAttribute(posAttr, i).applyMatrix4(child.matrix);
+          positions.push(v.x, v.y, v.z);
+
+          if (normAttr) {
+            const n = new THREE.Vector3().fromBufferAttribute(normAttr, i).transformDirection(child.matrix).normalize();
+            normals.push(n.x, n.y, n.z);
+          } else {
+            normals.push(0, 1, 0);
+          }
+
+          if (uvAttr) {
+            uvs.push(uvAttr.getX(i), uvAttr.getY(i));
+          } else {
+            uvs.push(0, 0);
+          }
+          indices.push(vertexOffset + i);
+        }
+        vertexOffset += posAttr.count;
+      });
+
+      merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      merged.setIndex(indices);
+      return merged;
+    }
+
+    // World Ground & Stylized Ruins / Sanctuary Arena
+    const arenaRadius = 38;
+    const groundGeo = new THREE.CircleGeometry(arenaRadius + 45, 64);
+    const groundMat = animeMat('#101c30', '#060c18', 0.2);
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    // Glowing sacred circle & grid rings on Earth arena
+    [12, 24, 36].forEach((r, idx) => {
+      const ringGeo = new THREE.RingGeometry(r - 0.14, r + 0.14, 64);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: idx === 2 ? '#22d3ee' : '#38bdf8',
+        transparent: true,
+        opacity: idx === 2 ? 0.35 : 0.16,
+        side: THREE.DoubleSide
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.03;
+      scene.add(ring);
+    });
+
+    // Stylized Pillars / Tunnel Sanctuary Obelisks (representing hidden human shelters)
+    const pillars = [];
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const dist = 33;
+      const group = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 5.5, 8), animeMat('#1e293b', '#0f172a', 0.2));
+      base.position.y = 2.75;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      group.add(base);
+
+      const crystalCap = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), animeMat('#34d399', '#10b981', 0.55));
+      crystalCap.position.y = 6.2;
+      group.add(crystalCap);
+
+      group.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+      scene.add(group);
+      pillars.push({ group, crystalCap, phase: i * 0.8 });
+    }
+
+    // Starfield & Moon in Sky
+    const starCount = 650;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.45;
+      const rad = 110 + Math.random() * 40;
+      starPositions[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = Math.max(12, rad * Math.cos(phi));
+      starPositions[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({ color: '#e2e8f0', size: 0.75, transparent: true, opacity: 0.85 });
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    const moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(7.5, 24, 24),
+      animeMat('#cbd5e1', '#475569', 0.25)
+    );
+    moonMesh.position.set(-48, 42, -55);
+    scene.add(moonMesh);
+
+    // --------------------------------------------------------------------------
+    // SCULPTED CHARACTER 1: LODI THE DOG SAVIOR -> IMMORTAL SHOKOY DOG
+    // --------------------------------------------------------------------------
+    function createLodiCharacter() {
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+
+      const coatMat = animeMat('#f8fafc', '#38bdf8', 0.22);
+      const accentMat = animeMat('#0ea5e9', '#0284c7', 0.35);
+      const darkMat = animeMat('#0f172a', '#000000', 0.1);
+      const finMat = animeMat('#22d3ee', '#06b6d4', 0.55);
+
+      // Torso
+      const torso = new THREE.Mesh(createCapsuleGeometry(0.62, 1.1, 8, 14), coatMat);
+      torso.rotation.x = Math.PI / 2;
+      torso.position.set(0, 1.05, 0);
+      torso.castShadow = true;
+      bodyGroup.add(torso);
+
+      // Heroic Shokoy Dorsal Fin (grows/glows brighter as gems are eaten)
+      const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 4), finMat);
+      dorsalFin.position.set(0, 1.72, -0.1);
+      dorsalFin.rotation.x = -0.35;
+      dorsalFin.scale.set(0.5, 0.55, 1.3);
+      bodyGroup.add(dorsalFin);
+
+      // Head
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.65, 0.85);
+      bodyGroup.add(headGroup);
+
+      const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 18), coatMat);
+      cranium.castShadow = true;
+      headGroup.add(cranium);
+
+      // Snout & Jaw
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.36, 0.68), coatMat);
+      snout.position.set(0, -0.08, 0.48);
+      snout.castShadow = true;
+      headGroup.add(snout);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), darkMat);
+      nose.position.set(0, 0.04, 0.82);
+      headGroup.add(nose);
+
+      // Anime Expressive Eyes
+      [-0.22, 0.22].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), animeMat('#0284c7', '#38bdf8', 0.7));
+        eye.position.set(ex, 0.12, 0.45);
+        headGroup.add(eye);
+      });
+
+      // Floppy / Heroic Ears
+      const leftEar = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.75, 6), accentMat);
+      leftEar.position.set(-0.44, 0.25, 0.05);
+      leftEar.rotation.z = 0.55;
+      leftEar.rotation.x = 0.25;
+      headGroup.add(leftEar);
+
+      const rightEar = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.75, 6), accentMat);
+      rightEar.position.set(0.44, 0.25, 0.05);
+      rightEar.rotation.z = -0.55;
+      rightEar.rotation.x = 0.25;
+      headGroup.add(rightEar);
+
+      // Wagging Tail
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.9, 8), finMat);
+      tail.position.set(0, 1.32, -0.95);
+      tail.rotation.x = -0.85;
+      bodyGroup.add(tail);
+
+      // 4 Sculpted Legs
+      const legs = [];
+      const legCoords = [
+        [-0.38, 0.48, 0.58],
+        [0.38, 0.48, 0.58],
+        [-0.38, 0.48, -0.58],
+        [0.38, 0.48, -0.58]
+      ];
+      legCoords.forEach(([lx, ly, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.95, 10), coatMat);
+        leg.position.set(lx, ly, lz);
+        leg.castShadow = true;
+        bodyGroup.add(leg);
+        legs.push(leg);
+      });
+
+      // Immortal Aura Ring (appears/intensifies with gems)
+      const auraRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.15, 0.045, 10, 36),
+        new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.25 })
+      );
+      auraRing.rotation.x = Math.PI / 2;
+      auraRing.position.y = 0.18;
+      root.add(auraRing);
+
+      // Bite Surge Shockwave Sphere
+      const surgeWave = new THREE.Mesh(
+        new THREE.SphereGeometry(2.8, 20, 16),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.0, wireframe: true })
+      );
+      surgeWave.position.y = 1.2;
+      root.add(surgeWave);
+
+      return { root, bodyGroup, headGroup, tail, legs, dorsalFin, auraRing, surgeWave, coatMat, finMat };
+    }
+
+    const lodi = createLodiCharacter();
+    lodi.root.position.set(0, 0, 6);
+    scene.add(lodi.root);
+
+    // --------------------------------------------------------------------------
+    // SCULPTED CHARACTER 2: WIZARD ZOMBALUNGOT (IMMORTAL NECROMANCER SAGE)
+    // --------------------------------------------------------------------------
+    function createWizardZombalungot() {
+      const root = new THREE.Group();
+      const robeMat = animeMat('#312e81', '#4f46e5', 0.35);
+      const trimMat = animeMat('#fbbf24', '#f59e0b', 0.45);
+      const skullMat = animeMat('#e2e8f0', '#94a3b8', 0.2);
+
+      // Flowing Robe
+      const robe = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.35, 14), robeMat);
+      robe.position.y = 1.18;
+      robe.castShadow = true;
+      root.add(robe);
+
+      // Hood & Sage Skull/Face
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 14), robeMat);
+      hood.position.y = 2.42;
+      root.add(hood);
+
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 12), skullMat);
+      face.position.set(0, 2.38, 0.18);
+      root.add(face);
+
+      // Glowing Sage Eyes
+      [-0.13, 0.13].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: '#34d399' }));
+        eye.position.set(ex, 2.42, 0.5);
+        root.add(eye);
+      });
+
+      // Pointed Wizard Hat
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.35, 12), robeMat);
+      hat.position.set(0, 3.25, -0.05);
+      hat.rotation.x = -0.12;
+      hat.castShadow = true;
+      root.add(hat);
+
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 16), trimMat);
+      brim.position.y = 2.68;
+      root.add(brim);
+
+      // Floating Necromancer Staff with Orb
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.9, 8), trimMat);
+      staff.position.set(0.85, 1.45, 0.25);
+      root.add(staff);
+
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), animeMat('#34d399', '#10b981', 0.85));
+      orb.position.set(0.85, 3.02, 0.25);
+      root.add(orb);
+
+      return { root, orb };
+    }
+
+    const wizard = createWizardZombalungot();
+    wizard.root.position.set(-7.5, 0, -6.5);
+    wizard.root.lookAt(0, 0, 6);
+    scene.add(wizard.root);
+
+    // --------------------------------------------------------------------------
+    // SCULPTED CHARACTER 3: WERPANOT (MUTATED ZOMBIE PIRANHA SHOKOY)
+    // --------------------------------------------------------------------------
+    function createWerpanotBoss() {
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+
+      const zombieScaleMat = animeMat('#15803d', '#22c55e', 0.28);
+      const piranhaFinMat = animeMat('#be123c', '#f43f5e', 0.55);
+      const jawMat = animeMat('#f8fafc', '#fef08a', 0.25);
+
+      // Hulking Piranha-Humanoid Torso
+      const chest = new THREE.Mesh(createCapsuleGeometry(0.95, 1.5, 10, 16), zombieScaleMat);
+      chest.position.y = 2.05;
+      chest.castShadow = true;
+      bodyGroup.add(chest);
+
+      // Piranha Head & Toothed Maw
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.45), zombieScaleMat);
+      head.position.set(0, 3.25, 0.35);
+      head.castShadow = true;
+      bodyGroup.add(head);
+
+      // Sharp Piranha Teeth
+      for (let i = -3; i <= 3; i++) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 4), jawMat);
+        tooth.position.set(i * 0.15, 2.82, 0.95);
+        tooth.rotation.x = Math.PI;
+        bodyGroup.add(tooth);
+      }
+
+      // Glowing Mutant Eyes
+      [-0.35, 0.35].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), new THREE.MeshBasicMaterial({ color: '#fb7185' }));
+        eye.position.set(ex, 3.36, 1.05);
+        bodyGroup.add(eye);
+      });
+
+      // Shokoy Dorsal Fin & Side Fins
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.5, 4), piranhaFinMat);
+      dorsal.position.set(0, 2.55, -0.85);
+      dorsal.rotation.x = -0.5;
+      bodyGroup.add(dorsal);
+
+      [-1.15, 1.15].forEach((sx, idx) => {
+        const arm = new THREE.Mesh(createCapsuleGeometry(0.28, 1.2, 6, 10), zombieScaleMat);
+        arm.position.set(sx, 2.05, 0.15);
+        arm.rotation.z = idx === 0 ? 0.35 : -0.35;
+        arm.castShadow = true;
+        bodyGroup.add(arm);
+      });
+
+      // Legs
+      [-0.48, 0.48].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 1.2, 10), zombieScaleMat);
+        leg.position.set(lx, 0.6, 0);
+        leg.castShadow = true;
+        bodyGroup.add(leg);
+      });
+
+      return { root, bodyGroup, dorsal };
+    }
+
+    const werpanot = createWerpanotBoss();
+    werpanot.root.position.set(14, 0, -14);
+    scene.add(werpanot.root);
+
+    // --------------------------------------------------------------------------
+    // 10 PERIODIC ELEMENT GEMS IN 3D SPACE
+    // --------------------------------------------------------------------------
+    const gemEntities = [];
+    ELEMENT_GEMS.forEach((gemData, index) => {
+      const angle = (index / ELEMENT_GEMS.length) * Math.PI * 2;
+      const radius = 11 + (index % 2) * 11;
+      const group = new THREE.Group();
+
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.72, 1),
+        animeMat(gemData.color, gemData.emissive, 0.75)
+      );
+      core.castShadow = true;
+      group.add(core);
+
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.05, 0.04, 8, 24),
+        new THREE.MeshBasicMaterial({ color: gemData.color, transparent: true, opacity: 0.7 })
+      );
+      halo.rotation.x = Math.PI / 3;
+      group.add(halo);
+
+      group.position.set(Math.cos(angle) * radius, 1.35, Math.sin(angle) * radius);
+      scene.add(group);
+
+      gemEntities.push({
+        data: gemData,
+        group,
+        core,
+        halo,
+        collected: false,
+        phase: index * 0.65
+      });
+    });
+
+    // --------------------------------------------------------------------------
+    // SPACESHIP DROP PODS & MUTATED ANIMAL SHOKOYS
+    // --------------------------------------------------------------------------
+    const spaceships = [];
+    const animalShokoys = [];
+
+    function spawnSpaceshipDrop() {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 8 + Math.random() * 22;
+      const targetX = Math.cos(angle) * dist;
+      const targetZ = Math.sin(angle) * dist;
+
+      const shipGroup = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.8, 8), animeMat('#334155', '#6366f1', 0.35));
+      hull.rotation.x = Math.PI;
+      shipGroup.add(hull);
+
+      const thrusters = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.3, 0.6, 8), animeMat('#1e293b', '#f43f5e', 0.5));
+      thrusters.position.y = 1.45;
+      shipGroup.add(thrusters);
+
+      shipGroup.position.set(targetX, 24 + Math.random() * 8, targetZ);
+      scene.add(shipGroup);
+
+      spaceships.push({
+        group: shipGroup,
+        targetX,
+        targetZ,
+        speed: 7.5 + Math.random() * 3.5,
+        landed: false
+      });
+    }
+
+    function spawnAnimalShokoy(x, z) {
+      const group = new THREE.Group();
+      const skin = animeMat('#4d7c0f', '#84cc16', 0.35);
+      const fin = animeMat('#e11d48', '#fb7185', 0.5);
+
+      const body = new THREE.Mesh(createCapsuleGeometry(0.45, 0.85, 6, 10), skin);
+      body.rotation.x = Math.PI / 2;
+      body.position.y = 0.85;
+      body.castShadow = true;
+      group.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), skin);
+      head.position.set(0, 1.25, 0.65);
+      group.add(head);
+
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 4), fin);
+      dorsal.position.set(0, 1.42, -0.1);
+      group.add(dorsal);
+
+      group.position.set(x, 0, z);
+      scene.add(group);
+
+      animalShokoys.push({
+        group,
+        dorsal,
+        hp: 2,
+        speed: 4.6 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 6. UI INITIALIZATION & UPDATES
+    // --------------------------------------------------------------------------
+    const hudDotsContainer = document.getElementById('hud-gem-dots');
+    const gemListPanel = document.getElementById('gem-list-panel');
+
+    function buildGemUI() {
+      hudDotsContainer.innerHTML = '';
+      gemListPanel.innerHTML = '';
+
+      ELEMENT_GEMS.forEach((g) => {
+        const dot = document.createElement('span');
+        dot.id = `gem-dot-${g.id}`;
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-700 border border-slate-500/60 transition-all duration-300';
+        dot.title = `${g.name} (${g.title})`;
+        hudDotsContainer.appendChild(dot);
+
+        const row = document.createElement('div');
+        row.id = `gem-row-${g.id}`;
+        row.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/75 border border-slate-800 transition';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${g.color}; box-shadow:0 0 8px ${g.color};"></span>
+            <span class="font-semibold text-slate-200 truncate">${g.name}</span>
+            <span class="text-[10px] text-slate-400 hidden xl:inline">• ${g.title}</span>
+          </div>
+          <span id="gem-status-${g.id}" class="text-[10px] font-mono uppercase text-slate-400">Active</span>
+        `;
+        gemListPanel.appendChild(row);
+      });
+    }
+    buildGemUI();
+
+    function updateHUD() {
+      document.getElementById('hud-gems-count').textContent = `${state.gemsCollected} / 10`;
+      document.getElementById('hud-earth-pct').textContent = `${Math.round(state.earthRestoration)}%`;
+      document.getElementById('hud-earth-bar').style.width = `${Math.max(0, Math.min(100, state.earthRestoration))}%`;
+
+      document.getElementById('hud-threat-pct').textContent = `${Math.round(state.threatLevel)}%`;
+      document.getElementById('hud-threat-bar').style.width = `${Math.max(0, Math.min(100, state.threatLevel))}%`;
+
+      document.getElementById('hud-hp-pct').textContent = `${Math.round(state.lodiHp)}%`;
+      document.getElementById('hud-hp-bar').style.width = `${Math.max(0, Math.min(100, state.lodiHp))}%`;
+
+      document.getElementById('hud-score').textContent = `${state.score}`;
+      document.getElementById('hud-combo').textContent = `x${state.combo}`;
+
+      const formEl = document.getElementById('hud-form-name');
+      if (state.gemsCollected >= 10) {
+        formEl.textContent = 'Immortal Shokoy Dog (Ascended)';
+        formEl.className = 'text-emerald-300 font-bold';
+      } else if (state.gemsCollected >= 5) {
+        formEl.textContent = 'Mutant Shokoy Dog (Awakened)';
+        formEl.className = 'text-amber-300 font-bold';
+      } else if (state.gemsCollected >= 1) {
+        formEl.textContent = 'Lodi Shokoy Initiate';
+        formEl.className = 'text-cyan-300 font-semibold';
+      } else {
+        formEl.textContent = 'Lodi (Heroic Dog)';
+        formEl.className = 'text-sky-300 font-semibold';
+      }
+
+      // Update Lodi's 3D evolution visuals
+      const evoScale = 1 + state.gemsCollected * 0.045;
+      lodi.bodyGroup.scale.setScalar(evoScale);
+      lodi.dorsalFin.scale.set(0.5 + state.gemsCollected * 0.14, 0.55 + state.gemsCollected * 0.15, 1.3 + state.gemsCollected * 0.1);
+      lodi.auraRing.material.opacity = 0.2 + state.gemsCollected * 0.075;
+      lodi.auraRing.scale.setScalar(1 + state.gemsCollected * 0.08);
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. INPUT HANDLING (KEYBOARD, MOUSE ORBIT, TOUCH)
+    // --------------------------------------------------------------------------
+    const keys = new Set();
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      keys.add(e.code);
+
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        triggerDash();
+      }
+      if (e.code === 'Space') {
+        triggerBiteSurge();
+      }
+      if (e.code === 'KeyC') {
+        toggleCameraMode();
+      }
+      if (e.code === 'KeyM') {
+        toggleAudio();
+      }
+      if (e.code === 'KeyV') {
+        toggleVoice();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys.delete(e.code);
+    });
+
+    // Camera drag orbit
+    canvas.addEventListener('pointerdown', (e) => {
+      sound.unlock();
+      state.isDraggingCam = true;
+      state.lastPointerX = e.clientX;
+      state.lastPointerY = e.clientY;
+      if (state.mode === 'playing' && e.button === 0 && !e.shiftKey) {
+        triggerBiteSurge();
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.isDraggingCam) return;
+      const dx = e.clientX - state.lastPointerX;
+      const dy = e.clientY - state.lastPointerY;
+      state.lastPointerX = e.clientX;
+      state.lastPointerY = e.clientY;
+      state.camYaw -= dx * 0.0075;
+      state.camPitch = Math.max(0.22, Math.min(1.15, state.camPitch + dy * 0.0055));
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.isDraggingCam = false;
+    });
+
+    // Touch buttons
+    document.querySelectorAll('.touch-pad').forEach((btn) => {
+      const code = btn.getAttribute('data-key');
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        sound.unlock();
+        keys.add(code);
+      });
+      const release = (e) => {
+        e.stopPropagation();
+        keys.delete(code);
+      };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    });
+
+    document.getElementById('touch-dash').addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      sound.unlock();
+      triggerDash();
+    });
+
+    document.getElementById('touch-bite').addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      sound.unlock();
+      triggerBiteSurge();
+    });
+
+    // --------------------------------------------------------------------------
+    // 8. GAME ACTIONS & GAMEPLAY LOOP
+    // --------------------------------------------------------------------------
+    function triggerDash() {
+      if (state.mode !== 'playing' || state.dashCooldown > 0) return;
+      state.dashTimer = 0.24;
+      state.dashCooldown = 1.1;
+      sound.playDash();
+    }
+
+    function triggerBiteSurge() {
+      if (state.mode !== 'playing' || state.biteCooldown > 0) return;
+      state.biteTimer = 0.35;
+      state.biteCooldown = 0.65;
+      lodi.surgeWave.material.opacity = 0.75;
+      lodi.surgeWave.scale.setScalar(0.65);
+      sound.playBiteSurge();
+
+      // Hit nearby Animal Shokoys
+      for (let i = animalShokoys.length - 1; i >= 0; i--) {
+        const enemy = animalShokoys[i];
+        const dist = enemy.group.position.distanceTo(lodi.root.position);
+        if (dist < 4.6) {
+          enemy.hp -= 2;
+          sound.playHitImpact();
+          if (enemy.hp <= 0) {
+            scene.remove(enemy.group);
+            animalShokoys.splice(i, 1);
+            state.score += 150 * state.combo;
+            state.combo = Math.min(10, state.combo + 1);
+            state.comboTimer = 4.5;
+            state.earthRestoration = Math.min(100, state.earthRestoration + 2.2);
+            state.threatLevel = Math.max(0, state.threatLevel - 2.0);
+          }
+        }
+      }
+
+      // Push back Werpanot if close
+      const bossDist = werpanot.root.position.distanceTo(lodi.root.position);
+      if (bossDist < 5.2) {
+        sound.playHitImpact();
+        state.score += 200 * state.combo;
+        state.threatLevel = Math.max(0, state.threatLevel - (2.5 + state.gemsCollected * 0.6));
+        const pushDir = werpanot.root.position.clone().sub(lodi.root.position).setY(0).normalize();
+        werpanot.root.position.addScaledVector(pushDir, 3.2);
+      }
+    }
+
+    function collectGem(entity) {
+      if (entity.collected) return;
+      entity.collected = true;
+      entity.group.visible = false;
+
+      state.gemsCollected += 1;
+      state.collectedIds.add(entity.data.id);
+      state.score += 500 * state.combo;
+      state.combo = Math.min(10, state.combo + 1);
+      state.comboTimer = 5.0;
+      state.lodiHp = Math.min(100, state.lodiHp + 15);
+      state.earthRestoration = Math.min(100, 25 + state.gemsCollected * 7.5);
+      state.threatLevel = Math.max(0, state.threatLevel - 6);
+
+      const dot = document.getElementById(`gem-dot-${entity.data.id}`);
+      if (dot) {
+        dot.style.backgroundColor = entity.data.color;
+        dot.style.boxShadow = `0 0 10px ${entity.data.color}`;
+      }
+
+      const row = document.getElementById(`gem-row-${entity.data.id}`);
+      const status = document.getElementById(`gem-status-${entity.data.id}`);
+      if (row && status) {
+        row.classList.add('border-emerald-400/40', 'bg-emerald-950/30');
+        status.textContent = 'Consumed';
+        status.className = 'text-[10px] font-mono uppercase text-emerald-300 font-bold';
+      }
+
+      sound.playGemPickup(state.gemsCollected);
+      voice.speak('Lodi', entity.data.line);
+      updateHUD();
+
+      if (state.gemsCollected >= 10) {
+        finishGame(true);
+      }
+    }
+
+    function finishGame(won) {
+      state.mode = won ? 'victory' : 'defeat';
+      const modal = document.getElementById('overlay-modal');
+      const tag = document.getElementById('modal-tag');
+      const title = document.getElementById('modal-title');
+      const body = document.getElementById('modal-body');
+      const startBtn = document.getElementById('btn-start-game');
+
+      modal.classList.remove('hidden');
+      if (won) {
+        sound.playVictory();
+        voice.speak('Zombalungot', 'By the ten element gems and Necromancer wisdom, Lodi the Immortal Shokoy Dog has broken Werpanot’s curse and restored Earth!');
+        tag.textContent = 'Earth Restored • Immortal Shokoy Dog';
+        tag.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        title.textContent = 'Victory! The Curse Is Broken';
+        body.innerHTML = `Lodi consumed all <strong class="text-amber-300">10 Periodic Element Gems</strong>, sealing Petmalu's Moon serum curse and reversing Werpanot's invasion! Final Score: <strong class="text-cyan-300">${state.score}</strong> • Earth Restored: <strong class="text-emerald-300">100%</strong>.`;
+        startBtn.textContent = 'Play Again';
+      } else {
+        voice.speak('Werpanot', 'Another world falls to the Shokoy tide! Even hidden tunnels could not stop my mutation!');
+        tag.textContent = 'Curse Overwhelmed Earth';
+        tag.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40';
+        title.textContent = 'Defeat! Shokoy Curse Prevailed';
+        body.innerHTML = `Werpanot and the mutated Animal Shokoys overwhelmed the arena before all 10 gems were consumed. Gems Consumed: <strong class="text-cyan-300">${state.gemsCollected}/10</strong> • Score: <strong class="text-amber-300">${state.score}</strong>.`;
+        startBtn.textContent = 'Retry Mission';
+      }
+    }
+
+    function resetGame() {
+      state.gemsCollected = 0;
+      state.collectedIds.clear();
+      state.earthRestoration = 25;
+      state.threatLevel = 25;
+      state.lodiHp = 100;
+      state.score = 0;
+      state.combo = 1;
+      state.comboTimer = 0;
+      state.dashCooldown = 0;
+      state.dashTimer = 0;
+      state.biteCooldown = 0;
+      state.biteTimer = 0;
+      state.spawnTimer = 0;
+
+      lodi.root.position.set(0, 0, 6);
+      lodi.root.rotation.y = 0;
+      werpanot.root.position.set(14, 0, -14);
+
+      // Clear existing ships & minions
+      spaceships.forEach((s) => scene.remove(s.group));
+      spaceships.length = 0;
+      animalShokoys.forEach((m) => scene.remove(m.group));
+      animalShokoys.length = 0;
+
+      // Reset gems
+      gemEntities.forEach((ent, index) => {
+        const angle = (index / ELEMENT_GEMS.length) * Math.PI * 2;
+        const radius = 11 + (index % 2) * 11;
+        ent.group.position.set(Math.cos(angle) * radius, 1.35, Math.sin(angle) * radius);
+        ent.group.visible = true;
+        ent.collected = false;
+      });
+
+      // Reset gem UI
+      ELEMENT_GEMS.forEach((g) => {
+        const dot = document.getElementById(`gem-dot-${g.id}`);
+        if (dot) {
+          dot.style.backgroundColor = '';
+          dot.style.boxShadow = '';
+        }
+        const row = document.getElementById(`gem-row-${g.id}`);
+        const status = document.getElementById(`gem-status-${g.id}`);
+        if (row && status) {
+          row.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/75 border border-slate-800 transition';
+          status.textContent = 'Active';
+          status.className = 'text-[10px] font-mono uppercase text-slate-400';
+        }
+      });
+
+      buildGemUI();
+      updateHUD();
+      state.mode = 'playing';
+      document.getElementById('overlay-modal').classList.add('hidden');
+      sound.unlock();
+      voice.speak('Zombalungot', 'Go, Lodi! Claim the 10 element gems before Werpanot’s spaceship drops mutate every creature!');
+      spawnSpaceshipDrop();
+      spawnSpaceshipDrop();
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. MAIN ANIMATION LOOP
+    // --------------------------------------------------------------------------
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      state.time += dt;
+
+      // Animate floating pillars & Wizard Zombalungot
+      pillars.forEach((p) => {
+        p.crystalCap.position.y = 6.2 + Math.sin(state.time * 2.2 + p.phase) * 0.25;
+        p.crystalCap.rotation.y += dt * 1.4;
+      });
+      wizard.orb.position.y = 3.02 + Math.sin(state.time * 3.0) * 0.14;
+      wizard.orb.rotation.y += dt * 2.0;
+
+      // Animate uncollected Element Gems
+      gemEntities.forEach((ent) => {
+        if (ent.collected) return;
+        ent.group.position.y = 1.35 + Math.sin(state.time * 2.8 + ent.phase) * 0.28;
+        ent.core.rotation.y += dt * 1.8;
+        ent.halo.rotation.z += dt * 1.2;
+      });
+
+      // Werpanot ambient & combat behavior
+      werpanot.dorsal.rotation.z = Math.sin(state.time * 5) * 0.12;
+
+      if (state.mode === 'playing') {
+        state.dashCooldown = Math.max(0, state.dashCooldown - dt);
+        state.dashTimer = Math.max(0, state.dashTimer - dt);
+        state.biteCooldown = Math.max(0, state.biteCooldown - dt);
+        state.biteTimer = Math.max(0, state.biteTimer - dt);
+
+        if (state.comboTimer > 0) {
+          state.comboTimer -= dt;
+          if (state.comboTimer <= 0) state.combo = 1;
+        }
+
+        // Player movement relative to camera yaw
+        let moveForward = 0;
+        let moveRight = 0;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) moveForward += 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) moveForward -= 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) moveRight += 1;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) moveRight -= 1;
+
+        const inputVec = new THREE.Vector3(moveRight, 0, -moveForward);
+        if (inputVec.lengthSq() > 0) {
+          inputVec.normalize();
+          const forwardDir = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw));
+          const rightDir = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
+          const wishDir = new THREE.Vector3()
+            .addScaledVector(forwardDir, -inputVec.z)
+            .addScaledVector(rightDir, inputVec.x)
+            .normalize();
+
+          const baseSpeed = 10.5 + state.gemsCollected * 0.45;
+          const speed = state.dashTimer > 0 ? baseSpeed * 2.25 : baseSpeed;
+          lodi.root.position.addScaledVector(wishDir, speed * dt);
+
+          const targetAngle = Math.atan2(wishDir.x, wishDir.z);
+          lodi.root.rotation.y = targetAngle;
+
+          // Leg & tail animation
+          const stride = Math.sin(state.time * 16) * 0.55;
+          lodi.legs[0].rotation.x = stride;
+          lodi.legs[3].rotation.x = stride;
+          lodi.legs[1].rotation.x = -stride;
+          lodi.legs[2].rotation.x = -stride;
+          lodi.tail.rotation.z = Math.sin(state.time * 18) * 0.35;
+        } else {
+          lodi.legs.forEach((leg) => { leg.rotation.x *= 0.8; });
+          lodi.tail.rotation.z = Math.sin(state.time * 6) * 0.15;
+        }
+
+        // Keep Lodi inside arena
+        const distFromCenter = Math.hypot(lodi.root.position.x, lodi.root.position.z);
+        if (distFromCenter > arenaRadius - 1.5) {
+          const scale = (arenaRadius - 1.5) / distFromCenter;
+          lodi.root.position.x *= scale;
+          lodi.root.position.z *= scale;
+        }
+
+        // Bite surge visual fade
+        if (lodi.surgeWave.material.opacity > 0) {
+          lodi.surgeWave.material.opacity = Math.max(0, lodi.surgeWave.material.opacity - dt * 2.4);
+          lodi.surgeWave.scale.addScalar(dt * 7.5);
+        }
+
+        // Gem collection check
+        gemEntities.forEach((ent) => {
+          if (!ent.collected && ent.group.position.distanceTo(lodi.root.position) < 2.25) {
+            collectGem(ent);
+          }
+        });
+
+        // Werpanot pursues Lodi slowly
+        const toLodi = lodi.root.position.clone().sub(werpanot.root.position).setY(0);
+        const bossDist = toLodi.length();
+        if (bossDist > 0.1) {
+          toLodi.normalize();
+          const bossSpeed = Math.max(2.6, 5.2 - state.gemsCollected * 0.22);
+          werpanot.root.position.addScaledVector(toLodi, bossSpeed * dt);
+          werpanot.root.rotation.y = Math.atan2(toLodi.x, toLodi.z);
+        }
+        werpanot.bodyGroup.position.y = Math.abs(Math.sin(state.time * 6)) * 0.28;
+
+        if (bossDist < 2.5 && state.dashTimer <= 0) {
+          state.lodiHp = Math.max(0, state.lodiHp - dt * 16);
+          state.threatLevel = Math.min(100, state.threatLevel + dt * 2.2);
+          if (Math.random() < dt * 1.4) {
+            sound.playHitImpact();
+          }
+        }
+
+        // Spaceship drops & Animal Shokoy spawns
+        state.spawnTimer += dt;
+        const spawnInterval = Math.max(2.4, 5.2 - state.gemsCollected * 0.2);
+        if (state.spawnTimer >= spawnInterval) {
+          state.spawnTimer = 0;
+          if (spaceships.length < 4) {
+            spawnSpaceshipDrop();
+          }
+          state.threatLevel = Math.min(100, state.threatLevel + 1.4);
+        }
+
+        for (let i = spaceships.length - 1; i >= 0; i--) {
+          const ship = spaceships[i];
+          ship.group.position.y -= ship.speed * dt;
+          ship.group.rotation.y += dt * 2.5;
+          if (ship.group.position.y <= 1.2) {
+            spawnAnimalShokoy(ship.targetX, ship.targetZ);
+            scene.remove(ship.group);
+            spaceships.splice(i, 1);
+            if (Math.random() < 0.35) {
+              voice.speak('Werpanot', 'A spaceship drops more mutated Shokoys! Bite and grow stronger if you dare!');
+            }
+          }
+        }
+
+        for (let i = animalShokoys.length - 1; i >= 0; i--) {
+          const minion = animalShokoys[i];
+          const dir = lodi.root.position.clone().sub(minion.group.position).setY(0);
+          const dLen = dir.length();
+          if (dLen > 0.1) {
+            dir.normalize();
+            minion.group.position.addScaledVector(dir, minion.speed * dt);
+            minion.group.rotation.y = Math.atan2(dir.x, dir.z);
+          }
+          minion.group.position.y = Math.abs(Math.sin(state.time * 8 + minion.phase)) * 0.18;
+
+          if (dLen < 1.75 && state.dashTimer <= 0) {
+            state.lodiHp = Math.max(0, state.lodiHp - dt * 11);
+            state.threatLevel = Math.min(100, state.threatLevel + dt * 1.6);
+          }
+        }
+
+        // Gradual threat drift & check defeat
+        state.threatLevel = Math.min(100, state.threatLevel + dt * 0.85);
+        updateHUD();
+
+        if (state.lodiHp <= 0 || state.threatLevel >= 100) {
+          finishGame(false);
+        }
+      } else {
+        // Gentle title/preview idle motion
+        lodi.tail.rotation.z = Math.sin(state.time * 5) * 0.25;
+        werpanot.bodyGroup.position.y = Math.abs(Math.sin(state.time * 3.5)) * 0.18;
+      }
+
+      // Update camera smoothly behind Lodi
+      const camDist = state.cameraMode === 0 ? 15.5 : 23.0;
+      const effectivePitch = state.cameraMode === 0 ? state.camPitch : 0.98;
+      const targetX = lodi.root.position.x + Math.sin(state.camYaw) * Math.cos(effectivePitch) * camDist;
+      const targetY = lodi.root.position.y + Math.sin(effectivePitch) * camDist + 1.5;
+      const targetZ = lodi.root.position.z + Math.cos(state.camYaw) * Math.cos(effectivePitch) * camDist;
+
+      camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 1 - Math.exp(-8 * dt));
+      camera.lookAt(lodi.root.position.x, lodi.root.position.y + 1.4, lodi.root.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    // --------------------------------------------------------------------------
+    // 10. BUTTON WIRING & SOURCE CODE VIEWER
+    // --------------------------------------------------------------------------
+    function toggleCameraMode() {
+      state.cameraMode = state.cameraMode === 0 ? 1 : 0;
+      document.getElementById('btn-cam-label').textContent = state.cameraMode === 0 ? 'Orbit Cam' : 'Tactical Cam';
+    }
+
+    function toggleAudio() {
+      sound.setEnabled(!sound.enabled);
+      const label = document.getElementById('btn-audio-label');
+      const btn = document.getElementById('btn-audio');
+      label.textContent = sound.enabled ? 'Audio ON' : 'Muted';
+      btn.className = btn.className.replace(/text-(emerald|rose)-300/g, sound.enabled ? 'text-emerald-300' : 'text-rose-300');
+    }
+
+    function toggleVoice() {
+      voice.enabled = !voice.enabled;
+      const label = document.getElementById('btn-voice-label');
+      const btn = document.getElementById('btn-voice');
+      label.textContent = voice.enabled ? 'Voice ON' : 'Voice OFF';
+      btn.className = btn.className.replace(/text-(cyan|slate)-300/g, voice.enabled ? 'text-cyan-300' : 'text-slate-400');
+    }
+
+    document.getElementById('btn-cam').addEventListener('click', toggleCameraMode);
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+    document.getElementById('btn-voice').addEventListener('click', toggleVoice);
+    document.getElementById('btn-replay-voice').addEventListener('click', () => {
+      sound.unlock();
+      voice.replay();
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', resetGame);
+    document.getElementById('modal-close-preview').addEventListener('click', () => {
+      document.getElementById('overlay-modal').classList.add('hidden');
+      sound.unlock();
+    });
+
+    const codeModal = document.getElementById('code-modal');
+    const sourceCodeDisplay = document.getElementById('source-code-display');
+
+    function openCodeModal() {
+      sourceCodeDisplay.textContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      codeModal.classList.remove('hidden');
+      codeModal.classList.add('flex');
+    }
+
+    function closeCodeModal() {
+      codeModal.classList.add('hidden');
+      codeModal.classList.remove('flex');
+    }
+
+    document.getElementById('btn-code').addEventListener('click', openCodeModal);
+    document.getElementById('btn-open-code-modal').addEventListener('click', openCodeModal);
+    document.getElementById('btn-close-code').addEventListener('click', closeCodeModal);
+
+    document.getElementById('btn-copy-code').addEventListener('click', () => {
+      const text = sourceCodeDisplay.textContent;
+      const tempArea = document.createElement('textarea');
+      tempArea.value = text;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand('copy');
+        const toast = document.getElementById('copy-toast');
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 2200);
+      } catch (_) {}
+      document.body.removeChild(tempArea);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    updateHUD();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
